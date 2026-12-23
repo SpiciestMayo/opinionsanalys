@@ -165,7 +165,7 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
       if (item.stripe) {
         context.strokeStyle = item.stripe;
         context.lineCap = 'butt';
-        context.setLineDash([6, 6]);
+        context.setLineDash([30, 30]);
         context.stroke();
         context.setLineDash([]);
       }
