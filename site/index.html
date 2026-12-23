@@ -59,20 +59,7 @@
         <div class="section-top">
           <div><h2 id="block-trend-title">Blockens utveckling</h2><p id="trend-description"></p></div>
         </div>
-        <div class="history-range">
-          <div class="history-slider">
-            <div class="history-labels">
-              <div><label for="history-start">Startdatum</label><output id="history-value" for="history-start"></output></div>
-              <span id="history-end"></span>
-            </div>
-            <input type="range" id="history-start" step="1">
-          </div>
-          <div class="history-presets" role="group" aria-label="Snabbval för diagrammens tidsintervall">
-            <button type="button" data-years="1" aria-pressed="true">1 år</button>
-            <button type="button" data-years="3" aria-pressed="false">3 år</button>
-            <button type="button" data-years="6" aria-pressed="false">6 år</button>
-          </div>
-        </div>
+        <div data-history-controls="history-start"></div>
         <div class="legend" id="block-legend"></div>
         <div id="block-chart"></div>
       </section>
@@ -80,6 +67,7 @@
       <section class="section" id="partier" aria-labelledby="parties-title">
         <div class="section-top"><div><h2 id="parties-title">Partiernas utveckling</h2><p id="party-description"></p></div></div>
         <div class="panel party-overview">
+          <div data-history-controls="party-history-start"></div>
           <div id="party-legend" class="legend"></div>
           <div class="party-overview-charts">
             <div><h3>Alla partier</h3><div id="party-chart"></div></div>
@@ -134,12 +122,28 @@
       <section class="section" id="matningar" aria-labelledby="poll-title">
         <div class="section-top">
           <div><p class="eyebrow">Mätunderlag</p><h2 id="poll-title">De senaste mätningarna</h2><p>Upp till två per institut, med den senaste mätningen först.</p></div>
-          <label class="control compact"><span class="sr-only">Institutens tidsomfång</span><select id="poll-scope"><option value="all">Alla institut</option><option value="cycle">Institut i aktuell valperiod</option></select></label>
+          <label class="control compact"><span class="sr-only">Institutens tidsomfång</span><select id="poll-scope"><option value="cycle" selected>Institut i aktuell valperiod</option><option value="all">Alla institut</option></select></label>
         </div>
         <div class="panel" id="poll-table"></div>
       </section>
     </div>
   </main>
+  <template id="history-controls">
+    <div class="history-range">
+      <div class="history-slider">
+        <div class="history-labels">
+          <div><label>Startdatum</label><output></output></div>
+          <span class="history-end"></span>
+        </div>
+        <input type="range" step="1">
+      </div>
+      <div class="history-presets" role="group" aria-label="Snabbval för diagrammens tidsintervall">
+        <button type="button" data-years="1" aria-pressed="true">1 år</button>
+        <button type="button" data-years="3" aria-pressed="false">3 år</button>
+        <button type="button" data-years="6" aria-pressed="false">6 år</button>
+      </div>
+    </div>
+  </template>
   <footer class="site-footer"><div class="shell"><span>Opinionsläget</span><a href="https://github.com/SpiciestMayo/opinionsanalys">Källkod på GitHub ↗</a></div></footer>
 </body>
 </html>

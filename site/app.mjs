@@ -78,17 +78,21 @@ function renderSummary(latest) {
 }
 
 function historyRange(start, end) {
-  const control = $('history-start');
-  control.min = start;
-  control.max = Math.max(start, end - 1);
-  control.value = state.years ? Math.max(start, monthsBefore(end, state.years * 12)) : state.historyStart;
-  const picked = control.valueAsNumber;
+  const last = Math.max(start, end - 1);
+  const requested = state.years ? monthsBefore(end, state.years * 12) : state.historyStart;
+  const picked = Math.max(start, Math.min(last, requested));
   const label = dateText(picked);
-  $('history-value').value = label;
-  $('history-end').textContent = 'Till ' + dateText(end);
-  control.setAttribute('aria-valuetext', label);
-  for (const button of document.querySelectorAll('.history-presets button')) {
-    button.setAttribute('aria-pressed', Number(button.dataset.years) === state.years);
+  for (const range of document.querySelectorAll('.history-range')) {
+    const control = range.querySelector('input');
+    control.min = start;
+    control.max = last;
+    control.value = picked;
+    control.setAttribute('aria-valuetext', label);
+    range.querySelector('output').value = label;
+    range.querySelector('.history-end').textContent = 'Till ' + dateText(end);
+    for (const button of range.querySelectorAll('.history-presets button')) {
+      button.setAttribute('aria-pressed', Number(button.dataset.years) === state.years);
+    }
   }
   return picked;
 }
@@ -310,9 +314,6 @@ async function main() {
     `<a href="${safeUrl(url)}">Wikipedia ${year} ↗</a>`).join('');
   $('election').value = state.election;
   $('freshness').innerHTML = 'Senaste mätningen <strong>' + dateText(polls.at(-1).at) + '</strong>';
-  $('dashboard').hidden = false;
-  render();
-  $('method').addEventListener('change', event => { state.method = event.target.value; render(); });
   let historyFrame = 0;
   function scheduleCharts() {
     if (historyFrame) return;
@@ -322,17 +323,28 @@ async function main() {
       renderCharts(model(last.at, last.cycle), last.cycle);
     });
   }
-  $('history-start').addEventListener('input', event => {
-    state.historyStart = event.target.valueAsNumber;
-    state.years = null;
-    scheduleCharts();
-  });
-  for (const button of document.querySelectorAll('.history-presets button')) {
-    button.addEventListener('click', () => {
-      state.years = Number(button.dataset.years);
+  for (const place of document.querySelectorAll('[data-history-controls]')) {
+    const range = $('history-controls').content.cloneNode(true);
+    const control = range.querySelector('input');
+    control.id = place.dataset.historyControls;
+    range.querySelector('label').htmlFor = control.id;
+    range.querySelector('output').setAttribute('for', control.id);
+    control.addEventListener('input', event => {
+      state.historyStart = event.target.valueAsNumber;
+      state.years = null;
       scheduleCharts();
     });
+    for (const button of range.querySelectorAll('.history-presets button')) {
+      button.addEventListener('click', () => {
+        state.years = Number(button.dataset.years);
+        scheduleCharts();
+      });
+    }
+    place.replaceChildren(range);
   }
+  $('dashboard').hidden = false;
+  render();
+  $('method').addEventListener('change', event => { state.method = event.target.value; render(); });
   $('correction').addEventListener('change', event => { state.adjust = event.target.checked; render(); });
   $('election').addEventListener('change', event => { state.election = Number(event.target.value); render(); });
   document.querySelectorAll('input[name=unit]').forEach(input =>

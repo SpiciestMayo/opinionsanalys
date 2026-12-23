@@ -25,7 +25,7 @@ button, select, input { font: inherit; }
 select { cursor: pointer; }
 :focus-visible { outline: 2px solid #536ebd; outline-offset: 4px; }
 section[id] { scroll-margin-top: 20px; }
-.shell { max-width: 1232px; margin-inline: auto; padding-inline: 32px; }
+.shell { max-width: 1744px; margin-inline: auto; padding-inline: clamp(32px, 3vw, 56px); }
 .sr-only, .skip:not(:focus) {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0;
@@ -104,7 +104,7 @@ select { border: 1px solid #d5d7db; border-radius: 7px; background: #fbfbf9; col
 .legend .striped { width: 50px; background: repeating-linear-gradient(to right, var(--tone) 0 25px, var(--stripe) 25px 50px); }
 .legend .diamond { width: 7px; height: 7px; transform: rotate(45deg); border-radius: 0; }
 .chart { position: relative; min-width: 0; }
-.chart canvas { display: block; width: 100%; height: 275px; touch-action: pan-y; }
+.chart canvas { display: block; width: 100%; height: 500px; touch-action: pan-y; }
 .chart .tooltip { position: absolute; pointer-events: none; z-index: 1; background: #202a49; color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 7px; box-shadow: 0 4px 16px #202a4938; max-width: 208px; }
 .tooltip strong { display: block; margin-bottom: 3px; }
 .tooltip div { line-height: 1.5; }
@@ -117,8 +117,9 @@ select { border: 1px solid #d5d7db; border-radius: 7px; background: #fbfbf9; col
 .party .metric-value { font-size: 35px; position: relative; line-height: 1.12; }
 .party-number { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; margin-top: 7px; }
 .change { font-size: 11px; color: var(--muted); text-align: right; white-space: nowrap; }
-.party .chart canvas { height: 164px; }
+.party .chart canvas { height: 204px; }
 .party-overview { padding: 15px 22px 12px; margin-bottom: 13px; }
+.party-overview .history-range { margin: 0 0 14px; }
 .party-overview .legend { margin: 0 0 13px; }
 .party-overview-charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 15px; }
 .party-overview-charts > div + div { border-left: 1px solid var(--line); padding-left: 14px; }
@@ -197,7 +198,7 @@ tbody th { font-weight: 650; }
   .trend, .analysis, .houses, .party-overview { padding: 12px; }
   .history-range { flex-wrap: wrap; gap: 6px; }
   .history-slider { flex-basis: 100%; }
-  .chart canvas { height: 226px; }
+  .chart canvas { height: 402px; }
   .section { margin-top: 32px; }
   .party-grid { gap: 7px; }
   .party { padding: 8px 7px 5px; }
