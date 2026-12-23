@@ -5,6 +5,7 @@ const monthDate = new Intl.DateTimeFormat('sv-SE', { month: 'short', year: '2-di
 const yearDate = new Intl.DateTimeFormat('sv-SE', { year: 'numeric', timeZone: 'UTC' });
 const fullDate = new Intl.DateTimeFormat('sv-SE', { dateStyle: 'medium', timeZone: 'UTC' });
 const valueFormat = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+const axisFormat = new Intl.NumberFormat('sv-SE', { maximumFractionDigits: 2 });
 const active = new Map();
 const observer = new ResizeObserver(entries => {
   for (const entry of entries) active.get(entry.target)?.();
@@ -13,6 +14,49 @@ const observer = new ResizeObserver(entries => {
 export function clearCharts() {
   for (const element of active.keys()) observer.unobserve(element);
   active.clear();
+}
+
+function dateTicks(start, end, width, compact) {
+  const duration = Math.max(1, end - start);
+  const minimumDays = duration * (compact ? 46 : 84) / Math.max(1, width);
+  const days = [1, 2, 7, 14].find(step => duration <= 100 && step >= minimumDays);
+  const ticks = [];
+  if (days) {
+    const monday = 4;
+    const first = Math.ceil((start - monday) / days) * days + monday;
+    for (let at = first; at <= end; at += days) {
+      ticks.push({ at, text: shortDate.format(at * DAY) });
+    }
+    return ticks;
+  }
+  const firstDate = new Date(start * DAY);
+  const firstMonth = firstDate.getUTCFullYear() * 12 + firstDate.getUTCMonth();
+  const intervals = duration > 1100 ? [12, 24, 36, 48, 60, 120] : [1, 2, 3, 6, 12, 24, 36];
+  const months = intervals.find(step => step * 28 >= minimumDays) ?? intervals.at(-1);
+  const format = months >= 12 ? yearDate : monthDate;
+  for (let month = Math.ceil(firstMonth / months) * months; ; month += months) {
+    const at = Date.UTC(Math.floor(month / 12), month % 12, 1) / DAY;
+    if (at > end) break;
+    if (at >= start) ticks.push({ at, text: format.format(at * DAY) });
+  }
+  return ticks;
+}
+
+function valueAxis(values, compact, threshold) {
+  const limits = values.length ? values : [0, 5];
+  const scaleValues = !compact && Number.isFinite(threshold) ? [...limits, threshold] : limits;
+  const low = Math.min(...scaleValues);
+  const high = Math.max(...scaleValues);
+  const span = Math.max(high - low, 1.5);
+  const padding = compact ? Math.max(span * .09, (span - (high - low)) / 2) : span * .04;
+  const roughStep = (span + padding * 2) / 4;
+  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
+  const step = ([1, 2, 2.5, 5, 10].find(candidate => candidate * magnitude >= roughStep) || 10) * magnitude;
+  return {
+    min: Math.max(0, Math.floor((low - padding) / step) * step),
+    max: Math.min(100, Math.ceil((high + padding) / step) * step),
+    step,
+  };
 }
 
 export function drawChart(target, { points, series, start, end, lines = [], markers = [], threshold, label, compact = false }) {
@@ -36,18 +80,8 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
   const allValues = [
     ...points.flatMap(point => Object.values(point.values)),
     ...markers.flatMap(point => Object.values(point.values)),
-    threshold,
   ].filter(Number.isFinite);
-  let minimum = Math.min(...allValues, 50);
-  let maximum = Math.max(...allValues, minimum + 1);
-  if (compact || maximum < 10) minimum = 0;
-  const intervals = compact ? 2 : 4;
-  const roughStep = (maximum - minimum) / intervals;
-  const magnitude = 10 ** Math.floor(Math.log10(roughStep));
-  const step = ([1, 2, 2.5, 5, 10].find(candidate => candidate * magnitude >= roughStep) || 10) * magnitude;
-  minimum = Math.floor(minimum / step) * step;
-  maximum = Math.ceil(maximum / step) * step;
-  if (minimum === maximum) maximum += step;
+  const { min, max, step } = valueAxis(allValues, compact, threshold);
   let width, height, x, y, plot, focused = null;
   const navigation = points.filter(point => series.some(item => Number.isFinite(point.values[item.key])));
   const events = markers.filter(point => series.some(item => Number.isFinite(point.values[item.key])));
@@ -60,22 +94,22 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
     canvas.width = width * ratio;
     canvas.height = height * ratio;
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
-    plot = { left: compact ? 27 : 42, right: width - 10, top: compact ? 9 : 23, bottom: height - (compact ? 14 : 27) };
+    plot = { left: compact ? 36 : 43, right: width - 23, top: compact ? 9 : 23, bottom: height - (compact ? 20 : 27) };
     x = at => plot.left + (at - start) / Math.max(1, end - start) * (plot.right - plot.left);
-    y = value => plot.bottom - (value - minimum) / (maximum - minimum) * (plot.bottom - plot.top);
+    y = value => plot.bottom - (value - min) / (max - min) * (plot.bottom - plot.top);
     context.font = compact ? '9px Segoe UI, sans-serif' : '11px Segoe UI, sans-serif';
     context.textBaseline = 'middle';
     context.textAlign = 'right';
-    for (let value = minimum; value <= maximum + 1e-8; value += step) {
+    for (let value = min; value <= max + 1e-8; value += step) {
       context.strokeStyle = '#e6e5df';
       context.fillStyle = '#5b6272';
       context.beginPath();
       context.moveTo(plot.left, y(value));
       context.lineTo(plot.right, y(value));
       context.stroke();
-      context.fillText(Number(value.toFixed(2)).toLocaleString('sv-SE') + ' %', plot.left - 4, y(value));
+      context.fillText(axisFormat.format(value) + ' %', plot.left - 4, y(value));
     }
-    if (Number.isFinite(threshold)) {
+    if (Number.isFinite(threshold) && threshold >= min && threshold <= max) {
       context.strokeStyle = '#83899a';
       context.setLineDash([4, 3]);
       context.beginPath();
@@ -84,20 +118,16 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
       context.stroke();
       context.setLineDash([]);
     }
-    if (!compact) {
-      const duration = end - start;
-      const format = duration < 150 ? shortDate : duration < 1300 ? monthDate : yearDate;
-      const ticks = Math.min(7, Math.floor(width / 105) + 1);
-      const years = new Set();
-      for (let i = 0; i < ticks; i++) {
-        const time = Math.round(start + duration * i / (ticks - 1));
-        const tick = format.format(time * DAY);
-        if (years.has(tick)) continue;
-        years.add(tick);
-        context.fillStyle = '#5b6272';
-        context.textAlign = i === 0 ? 'left' : i === ticks - 1 ? 'right' : 'center';
-        context.fillText(tick, x(time), height - 8);
-      }
+    context.textAlign = 'center';
+    for (const tick of dateTicks(start, end, plot.right - plot.left, compact)) {
+      const position = x(tick.at);
+      context.strokeStyle = '#eeede7';
+      context.beginPath();
+      context.moveTo(position, plot.top);
+      context.lineTo(position, plot.bottom + 3);
+      context.stroke();
+      context.fillStyle = '#5b6272';
+      context.fillText(tick.text, position, height - 7);
     }
     for (const line of lines) {
       context.strokeStyle = '#a0a5b2';
@@ -116,6 +146,7 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
     for (const item of series) {
       context.strokeStyle = item.color;
       context.lineWidth = compact ? 1.65 : 2.25;
+      context.setLineDash(item.dash ?? []);
       context.lineJoin = 'round';
       context.lineCap = 'round';
       context.beginPath();
@@ -132,17 +163,19 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
         linked = true;
       }
       context.stroke();
+      context.setLineDash([]);
       context.lineWidth = 1;
       context.fillStyle = item.color;
       if (latest) {
         context.beginPath();
-        context.arc(x(latest.at), y(latest.values[item.key]), compact ? 2.4 : 3.2, 0, 2 * Math.PI);
+        const radius = compact ? 2.4 : item.dash ? 2 : 3.8;
+        context.arc(x(latest.at), y(latest.values[item.key]), radius, 0, 2 * Math.PI);
         context.fill();
       }
       for (const point of events) {
         const value = point.values[item.key];
         if (!Number.isFinite(value)) continue;
-        const cx = x(point.at), cy = y(value), radius = compact ? 2.6 : 4.5;
+        const cx = x(point.at), cy = y(value), radius = compact ? 2.6 : item.dash ? 2.6 : 4.8;
         context.beginPath();
         context.moveTo(cx, cy - radius);
         context.lineTo(cx + radius, cy);

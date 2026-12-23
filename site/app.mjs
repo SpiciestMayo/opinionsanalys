@@ -1,5 +1,5 @@
 import {
-  CORE, DAY, ELECTIONS, METHODS, PARTIES, SEATS, blockGroups, cycleAt, displayValues,
+  BLOCKS, CORE, DAY, ELECTIONS, METHODS, PARTIES, cycleAt, displayValues,
   effectsAt, electionComparison, estimate, houseResiduals, latestByHouse, prepare, share,
 } from './model.mjs';
 import { clearCharts, drawChart } from './chart.mjs';
@@ -18,7 +18,7 @@ const dateText = at => dates.format(at * DAY);
 const signedText = value => Number.isFinite(value) ? signed.format(value) : '–';
 const colorClass = value => value > .049 ? 'positive' : value < -.049 ? 'negative' : '';
 const match = (start, end) => item => item.at >= start && item.at <= end;
-const state = { cycle: 2030, method: 'weighted', unit: 'votes', adjust: false, range: 'all', election: 2026, custom: {} };
+const state = { cycle: 2030, method: 'weighted', unit: 'votes', adjust: false, range: 'all', election: 2026 };
 const houseCache = new Map();
 const modelCache = new Map();
 let data, polls, exits, residuals;
@@ -41,49 +41,40 @@ function partyInfo(key) {
   return PARTIES[key] || { name: key, color: '#596479' };
 }
 
-function blockValues(point, cycle) {
+function blockValues(point) {
   const values = displayValues(point, state.unit);
-  return Object.fromEntries(blockGroups(cycle, state.custom)
+  return Object.fromEntries(BLOCKS
     .map(group => [group.key, share(values, group.parties)]));
+}
+
+function countSeats(seats, parties) {
+  return seats ? parties.reduce((total, party) => total + (seats[party] || 0), 0) : null;
 }
 
 function legend(container, series, election = false) {
   container.innerHTML = series.map(item =>
-    `<span><i style="--tone:${item.color}"></i>${esc(item.name)}</span>`).join('')
+    `<span><i class="${item.dash ? 'dashed' : ''}" style="--tone:${item.color}"></i>${esc(item.name)}</span>`).join('')
     + (election ? '<span><i class="diamond" style="--tone:#57627a"></i>Valresultat</span>' : '');
 }
 
-function renderSummary(latest, cycle) {
+function renderSummary(latest) {
   $('summary-date').textContent = latest ? dateText(latest.at) : 'Inga mätningar';
-  if (!latest) {
-    $('summary-content').innerHTML = '<p class="metric-detail">Valperioden har ännu inga mätningar i källan.</p>';
-    $('summary-method').textContent = METHODS[state.method].label;
-    return;
-  }
-  const groups = blockGroups(cycle, state.custom);
-  const metrics = blockValues(latest, cycle);
-  const tones = { left: '#ef8ba0', right: '#99b9ff', outside: '#e9c574' };
-  const difference = Number.isFinite(metrics.left) && Number.isFinite(metrics.right) ? metrics.left - metrics.right : null;
-  const gap = Math.abs(difference);
-  const lead = difference > 0 ? groups[0] : groups[1];
-  const seatCount = group => latest.seats ? group.parties.reduce((total, party) => total + (latest.seats[party] || 0), 0) : null;
-  const blockMarkup = groups.map(group => `<div class="block-metric" style="--tone:${tones[group.key]}">
-    <div class="metric-label">${group.name}</div>
-    <div class="metric-value">${fmt(metrics[group.key])}${Number.isFinite(metrics[group.key]) ? '<span>%</span>' : ''}</div>
-    <div class="metric-detail">${group.parties.join(' · ')}${state.unit === 'seats' && latest.seats ? ' · ' + seatCount(group) + ' mandat' : ''}</div>
-  </div>`).join('');
-  const seatsBetween = latest.seats ? Math.abs(seatCount(groups[0]) - seatCount(groups[1])) : null;
-  const gapDetail = difference === null ? 'Otillräckligt underlag' : gap < .05 ? 'Jämnt mellan sidorna' : lead.name + ' leder';
-  $('summary-content').innerHTML = `<div class="block-metrics" style="--groups:${groups.length}">${blockMarkup}
-    <div class="lead"><div class="metric-label">Skillnad mellan blocken</div>
-    <div class="metric-value">${difference === null ? '–' : fmt(gap) + '<span title="procentenheter">pe</span>'}</div>
-    <div class="metric-detail">${gapDetail}${state.unit === 'seats' && seatsBetween !== null ? ' · ' + seatsBetween + ' mandat' : ''}</div></div></div>
-    <div class="seat-bar" role="img" aria-label="${esc(groups.map(group => group.name + ' ' + percent(metrics[group.key])).join(', '))}">
-      ${groups.map(group => `<span style="flex:0 1 ${metrics[group.key] || 0}%;--tone:${tones[group.key]}"></span>`).join('')}
-      ${state.unit === 'seats' && latest.seats ? '<i title="50 procent, 175 mandat krävs för majoritet"></i>' : ''}
+  const metrics = latest ? blockValues(latest) : {};
+  const showSeats = state.unit === 'seats' && latest?.seats;
+  const cards = BLOCKS.map(group => {
+    const value = metrics[group.key];
+    const seats = showSeats ? countSeats(latest.seats, group.parties) : null;
+    return `<div class="block-metric" style="--tone:${group.tone}">
+      <div class="metric-label">${group.name}</div>
+      <div class="metric-value">${fmt(value)}${Number.isFinite(value) ? '<span>%</span>' : ''}</div>
+      <div class="metric-detail">${group.parties.join(' · ')}${seats === null ? '' : ' · ' + seats + ' mandat'}</div>
+      <div class="block-bar" aria-hidden="true"><span style="width:${value || 0}%"></span>${showSeats ? '<i></i>' : ''}</div>
     </div>`;
-  const extra = state.unit === 'seats' ? ' · 175 mandat för majoritet' : '';
-  $('summary-method').textContent = latest.included.length + ' mätningar · ' + latest.institutes.length + ' institut' + extra;
+  }).join('');
+  $('summary-content').innerHTML = `<div class="block-metrics">${cards}</div>`;
+  $('summary-method').textContent = latest
+    ? latest.included.length + ' mätningar · ' + latest.institutes.length + ' institut' + (showSeats ? ' · 175 mandat för majoritet' : '')
+    : 'Valperioden har ännu inga mätningar i källan.';
 }
 
 function seriesFor(selected) {
@@ -109,7 +100,7 @@ function seriesFor(selected) {
     const point = model(at, cycle);
     const breakBefore = priorCycle !== cycle;
     priorCycle = cycle;
-    return { at, cycle, point, breakBefore };
+    return { at, point, breakBefore };
   });
   const markers = ELECTIONS.filter(election => election.votes)
     .filter(match(start, end)).map(election => ({
@@ -122,36 +113,28 @@ function seriesFor(selected) {
 function renderCharts(selected, latest, cycle) {
   clearCharts();
   const series = seriesFor(selected);
-  const currentGroups = blockGroups(cycle, state.custom);
   const modeText = state.unit === 'votes' ? 'Andel av rösterna' : 'Andel av riksdagens 349 mandat';
   $('trend-description').textContent = modeText + ' över tid med ' + METHODS[state.method].label.toLowerCase() + '.';
-  $('party-description').textContent = modeText + ' för de åtta riksdagspartierna. Förändringen avser cirka 30 dagar.';
+  $('party-description').textContent = modeText + '. Varje parti har en egen y-skala. Förändringen avser cirka 30 dagar.'
+    + (state.unit === 'votes' ? ' Det streckade riktmärket visar 4-procentsspärren där den ryms i diagrammet.' : '');
   if (!series) {
-    for (const id of ['block-legend', 'party-grid', 'historical-chart']) $(id).replaceChildren();
+    legend($('block-legend'), BLOCKS);
+    for (const id of ['party-grid', 'historical-chart']) $(id).replaceChildren();
     $('block-chart').textContent = 'Valperioden har ännu inga mätningar.';
     $('historical-panel').hidden = true;
     return;
   }
-  const groups = state.cycle === 'all'
-    ? [...currentGroups, ...blockGroups(2018, state.custom).filter(group => !currentGroups.some(item => item.key === group.key))]
-    : currentGroups;
-  const historical = state.cycle === 'all' && series.start < ELECTIONS[1].at;
-  const groupSeries = groups.map(group => ({
-    ...group, name: historical && group.key === 'right' ? 'Alliansen / Högersidan' : group.name,
-  }));
-  legend($('block-legend'), groupSeries, series.markers.length > 0);
+  legend($('block-legend'), BLOCKS, series.markers.length > 0);
   drawChart($('block-chart'), {
     ...series,
-    points: series.points.map(item => ({ ...item, values: item.point ? blockValues(item.point, item.cycle) : {} })),
-    markers: series.markers.map(item => ({ ...item, values: blockValues(item, item.year) })),
-    series: groupSeries, threshold: state.unit === 'seats' ? 50 : undefined, label: 'Blockens utveckling',
+    points: series.points.map(item => ({ ...item, values: item.point ? blockValues(item.point) : {} })),
+    markers: series.markers.map(item => ({ ...item, values: blockValues(item) })),
+    series: BLOCKS, threshold: state.unit === 'seats' ? 50 : undefined, label: 'Blockens utveckling',
   });
-  if (historical) {
-    const note = document.createElement('p');
-    note.className = 'chart-note';
-    note.textContent = 'Efter valet 2018 byter blocken sammansättning. Linjerna bryts vid val.';
-    $('block-chart').append(note);
-  }
+  const note = document.createElement('p');
+  note.className = 'chart-note';
+  note.textContent = dateText(series.start) + ' – ' + dateText(series.end);
+  $('block-chart').append(note);
   const current = latest ? displayValues(latest, state.unit) : {};
   const previous = latest && model(latest.at - 30, cycle);
   const previousValues = previous ? displayValues(previous, state.unit) : {};
@@ -173,7 +156,7 @@ function renderCharts(selected, latest, cycle) {
     const partySeries = keys.map(party => ({ key: party, ...partyInfo(party) }));
     drawChart(element, {
       ...series, points: partyPoints.map(keysOnly), markers: partyMarkers.map(keysOnly), series: partySeries,
-      threshold: state.unit === 'votes' && compact && (current[keys[0]] ?? Infinity) < 11 ? 4 : undefined,
+      threshold: state.unit === 'votes' && compact ? 4 : undefined,
       label: compact ? partySeries[0].name : 'Historiska partier', compact,
     });
   }
@@ -213,19 +196,28 @@ function renderElection() {
   }
   const result = electionComparison(polls, election, state.method, state.adjust ? getEffects(election.at - 1) : {});
   const exit = exits.find(item => item.cycle === election.year);
-  const rows = [...CORE, ...Object.keys(election.votes).filter(party => !CORE.includes(party))].map(party => {
-    const forecast = result?.point.votes[party];
-    const error = forecast - election.votes[party];
-    return `<tr><th scope="row"><span class="party-code" style="--tone:${partyInfo(party).color}">${esc(party)}</span></th>
-      <td>${percent(forecast)}</td><td>${two.format(election.votes[party])} %</td><td class="${colorClass(error)}">${signedText(error)}</td>
-      <td>${result?.point.seats ? result.point.seats[party] || 0 : '–'}</td><td>${election.seats[party] || 0}</td>
-      ${exit ? `<td>${percent(exit.values[party])}</td>` : ''}</tr>`;
+  const rows = [
+    ...BLOCKS,
+    ...[...CORE, ...Object.keys(election.votes).filter(party => !CORE.includes(party))]
+      .map(party => ({ name: party, parties: [party], color: partyInfo(party).color })),
+  ].map(item => {
+    const isBlock = item.parties.length > 1;
+    const projection = result ? share(result.point.votes, item.parties) : null;
+    const outcome = share(election.votes, item.parties);
+    const error = Number.isFinite(projection) ? projection - outcome : null;
+    const label = isBlock
+      ? `<span class="block-table-label" style="--tone:${item.color}">${item.name}</span>`
+      : `<span class="party-code" style="--tone:${item.color}">${esc(item.name)}</span>`;
+    return `<tr${isBlock ? ' class="block-result"' : ''}><th scope="row">${label}</th>
+      <td>${percent(projection)}</td><td>${two.format(outcome)} %</td><td class="${colorClass(error)}">${signedText(error)}</td>
+      <td>${countSeats(result?.point.seats, item.parties) ?? '–'}</td><td>${countSeats(election.seats, item.parties)}</td>
+      ${exit ? `<td>${percent(share(exit.values, item.parties))}</td>` : ''}</tr>`;
   }).join('');
   $('election-results').innerHTML = `<div class="analysis-head"><div><h3>Riksdagsvalet ${election.year}</h3>
     <p>Valdag ${dateText(election.at)} · ${source}</p></div>
     ${result ? `<div class="analysis-mae">${two.format(result.mae)} pe medelabsolutfel</div>` : ''}</div>
     <div class="table-wrap"><table aria-label="Mätningar och valresultat ${election.year}"><thead><tr>
-    <th scope="col">Parti</th><th scope="col">Snitt före valet</th><th scope="col">Valresultat</th><th scope="col">Fel (pe)</th>
+    <th scope="col">Block eller parti</th><th scope="col">Snitt före valet</th><th scope="col">Valresultat</th><th scope="col">Fel (pe)</th>
     <th scope="col">Modellmandat</th><th scope="col">Valmandat</th>${exit ? '<th scope="col">SVT VALU</th>' : ''}</tr></thead>
     <tbody>${rows}</tbody></table></div>
     <p class="table-note">${result ? 'Sammanvägning den ' + dateText(result.point.at) + ' · ' + result.point.included.length + ' mätningar från ' + result.point.institutes.length + ' institut.' : 'Mätunderlag saknas före den här valdagen.'}
@@ -299,7 +291,7 @@ function render() {
   const last = selected.at(-1);
   const cycle = last?.cycle ?? state.cycle;
   const latest = last ? model(last.at, last.cycle) : null;
-  renderSummary(latest, cycle);
+  renderSummary(latest);
   renderCharts(selected, latest, cycle);
   renderElection();
   renderHouses(latest);
@@ -336,9 +328,6 @@ async function main() {
   $('range').addEventListener('change', event => { state.range = event.target.value; render(); });
   $('correction').addEventListener('change', event => { state.adjust = event.target.checked; render(); });
   $('election').addEventListener('change', event => { state.election = Number(event.target.value); render(); });
-  for (const party of ['C', 'L']) {
-    $('group-' + party.toLowerCase()).addEventListener('change', event => { state.custom[party] = event.target.value; render(); });
-  }
   document.querySelectorAll('input[name=unit]').forEach(input =>
     input.addEventListener('change', () => { state.unit = input.value; render(); }));
   for (const id of ['house-date', 'poll-scope']) $(id).addEventListener('change', render);

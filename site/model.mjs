@@ -68,24 +68,13 @@ export function allocate(votes) {
   return seats;
 }
 
-export function blockGroups(cycle, custom = {}) {
-  const historical = cycle <= 2018;
-  const left = ['V', 'S', 'MP'];
-  const right = ['M', 'KD'];
-  const outside = [];
-  for (const [party, side] of [
-    ['C', custom.C || (historical ? 'right' : 'left')],
-    ['L', custom.L || 'right'],
-    ['SD', historical ? 'outside' : 'right'],
-  ]) {
-    ({ left, right, outside })[side].push(party);
-  }
-  return [
-    { key: 'left', name: 'Rödgröna sidan', parties: left, color: '#bd445e' },
-    { key: 'right', name: historical ? 'Alliansen' : 'Högersidan', parties: right, color: '#3e69b4' },
-    ...(outside.length ? [{ key: 'outside', name: 'Utanför blocken', parties: outside, color: '#9b7109' }] : []),
-  ];
-}
+const LEFT_PARTIES = ['S', 'V', 'MP'];
+export const BLOCKS = [
+  { key: 'left', name: 'Vänsterblocket', parties: LEFT_PARTIES, color: '#b63b59', tone: '#f393aa' },
+  { key: 'redGreen', name: 'Rödgröna', parties: [...LEFT_PARTIES, 'C'], color: '#187358', tone: '#8dd9bc', dash: [5, 4] },
+  { key: 'alliance', name: 'Alliansen', parties: ['M', 'C', 'L', 'KD'], color: '#3667b3', tone: '#9cbbff' },
+  { key: 'tido', name: 'Tidö', parties: ['M', 'KD', 'L', 'SD'], color: '#825296', tone: '#dcb4f5' },
+];
 
 export function share(values, parties) {
   if (parties.some(party => !Number.isFinite(values[party]))) return null;
