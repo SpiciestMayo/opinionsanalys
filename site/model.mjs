@@ -16,6 +16,15 @@ export const SEATS = 349;
 export const DAY = 86_400_000;
 export const day = iso => Date.parse(iso + 'T00:00:00Z') / DAY;
 export const iso = value => new Date(value * DAY).toISOString().slice(0, 10);
+
+export function monthsBefore(at, months) {
+  const date = new Date(at * DAY);
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth() - months;
+  const lastDay = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  return Date.UTC(year, month, Math.min(date.getUTCDate(), lastDay)) / DAY;
+}
+
 export const ELECTIONS = [
   { year: 2014, date: '2014-09-14', votes: [5.72,31.01,6.89,6.11,5.42,23.33,4.57,12.86], other: { FI: 3.12 }, seats: [21,113,25,22,19,84,16,49] },
   { year: 2018, date: '2018-09-09', votes: [8,28.26,4.41,8.61,5.49,19.84,6.32,17.53], other: { FI: .46 }, seats: [28,100,16,31,20,70,22,62] },
@@ -35,7 +44,8 @@ export const ELECTIONS = [
 }));
 
 export const METHODS = {
-  weighted: { label: 'Tidsvägt institutssnitt', short: 'Tidsvägt snitt', window: 60, limit: 2 },
+  weighted: { label: 'Tidsvägt snitt (60 dagar)', window: 60, halfLife: 21, limit: 2 },
+  weightedQuarter: { label: 'Tidsvägt snitt (3 månader)', months: 3, halfLife: 30, limit: 2 },
   latest: { label: 'Senaste per institut', short: 'En per institut', window: 60, limit: 1 },
   simple: { label: 'Alla mätningar senaste 30 dagarna', short: '30-dagarssnitt', window: 30, limit: Infinity },
 };
@@ -156,17 +166,18 @@ function adjusted(values, effect) {
 }
 
 export function estimate(polls, at, method, effects = {}) {
-  const { window, limit } = METHODS[method];
+  const { window, months, halfLife, limit } = METHODS[method];
+  const firstDay = months ? monthsBefore(at, months) : at - window;
   const houses = new Map();
   const included = [];
   for (let i = polls.length - 1; i >= 0; i--) {
     const poll = polls[i];
     if (poll.at > at) continue;
-    if (at - poll.at > window) break;
+    if (poll.at < firstDay) break;
     if (!houses.has(poll.institute)) houses.set(poll.institute, []);
     const house = houses.get(poll.institute);
     if (house.length >= limit) continue;
-    const weight = method === 'weighted' ? 2 ** (-(at - poll.at) / 21) : 1;
+    const weight = halfLife ? 2 ** (-(at - poll.at) / halfLife) : 1;
     house.push({ weight, values: adjusted(poll.values, effects[poll.institute]) });
     included.push(poll);
   }
@@ -180,7 +191,7 @@ export function estimate(polls, at, method, effects = {}) {
       const available = items.filter(item => Number.isFinite(item.values[party]));
       const houseWeight = sum(available.map(item => item.weight));
       if (!houseWeight) continue;
-      const divisor = method === 'weighted' ? available.length : 1;
+      const divisor = halfLife ? available.length : 1;
       weightTotal += houseWeight / divisor;
       weightedSum += sum(available.map(item => item.weight * item.values[party])) / divisor;
     }

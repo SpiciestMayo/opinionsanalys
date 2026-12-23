@@ -59,7 +59,7 @@ function valueAxis(values, compact, threshold) {
   };
 }
 
-export function drawChart(target, { points, series, start, end, lines = [], markers = [], threshold, label, compact = false }) {
+export function drawChart(target, { points, series, start, end, lines = [], markers = [], threshold, label, compact = false, domain }) {
   const frame = document.createElement('div');
   frame.className = 'chart';
   const canvas = document.createElement('canvas');
@@ -77,14 +77,15 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
   target.replaceChildren(frame);
   const context = canvas.getContext('2d');
   if (!context) return;
-  const allValues = [
+  const allValues = domain ? [] : [
     ...points.flatMap(point => Object.values(point.values)),
     ...markers.flatMap(point => Object.values(point.values)),
   ].filter(Number.isFinite);
-  const { min, max, step } = valueAxis(allValues, compact, threshold);
+  const { min, max, step } = domain || valueAxis(allValues, compact, threshold);
   let width, height, x, y, plot, focused = null;
-  const navigation = points.filter(point => series.some(item => Number.isFinite(point.values[item.key])));
-  const events = markers.filter(point => series.some(item => Number.isFinite(point.values[item.key])));
+  const visible = value => Number.isFinite(value) && (!domain || (value >= min && value <= max));
+  const navigation = points.filter(point => series.some(item => visible(point.values[item.key])));
+  const events = markers.filter(point => series.some(item => visible(point.values[item.key])));
 
   function paint() {
     width = frame.clientWidth;
@@ -143,6 +144,12 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
         context.fillText(line.label, x(line.at), 9);
       }
     }
+    if (domain) {
+      context.save();
+      context.beginPath();
+      context.rect(plot.left - 4, plot.top, plot.right - plot.left + 8, plot.bottom - plot.top);
+      context.clip();
+    }
     for (const item of series) {
       context.strokeStyle = item.color;
       context.lineWidth = compact ? 1.65 : 2.25;
@@ -179,7 +186,7 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
       }
       for (const point of events) {
         const value = point.values[item.key];
-        if (!Number.isFinite(value)) continue;
+        if (!visible(value)) continue;
         const cx = x(point.at), cy = y(value), radius = compact ? 2.6 : 4.8;
         context.beginPath();
         context.moveTo(cx, cy - radius);
@@ -190,6 +197,7 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
         context.fill();
       }
     }
+    if (domain) context.restore();
     if (focused) {
       context.strokeStyle = '#737d93';
       context.lineWidth = 1;
@@ -209,7 +217,7 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
     title.textContent = point.label || fullDate.format(point.at * DAY);
     tooltip.replaceChildren(title);
     for (const item of series) {
-      if (!Number.isFinite(point.values[item.key])) continue;
+      if (!visible(point.values[item.key])) continue;
       const line = document.createElement('div');
       line.textContent = item.name + ' · ' + valueFormat.format(point.values[item.key]) + ' %';
       tooltip.append(line);

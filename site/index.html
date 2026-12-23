@@ -34,13 +34,6 @@
     <p id="load-error" class="notice" role="alert" hidden></p>
     <div id="dashboard" hidden>
       <section class="controls" aria-label="Inställningar för opinionsanalysen">
-        <label class="control"><span>Valperiod</span><select id="cycle">
-          <option value="2030">Inför valet 2030</option>
-          <option value="2026">Inför valet 2026</option>
-          <option value="2022">Inför valet 2022</option>
-          <option value="2018">Inför valet 2018</option>
-          <option value="all">Hela historiken</option>
-        </select></label>
         <label class="control method-control"><span>Rullande snitt</span><select id="method"></select></label>
         <fieldset class="control"><legend>Visning</legend>
           <div class="segmented">
@@ -65,28 +58,35 @@
       <section class="panel trend" aria-labelledby="block-trend-title">
         <div class="section-top">
           <div><h2 id="block-trend-title">Blockens utveckling</h2><p id="trend-description"></p></div>
-          <label class="control compact"><span class="sr-only">Tidsintervall</span><select id="range">
-            <option value="all">Hela valperioden</option><option value="30">Senaste 30 dagarna</option><option value="90">Senaste 90 dagarna</option><option value="365">Senaste året</option>
-          </select></label>
         </div>
-        <div class="history-range" id="history-range" hidden>
-          <div class="history-labels">
-            <label for="history-start">Startdatum <output id="history-value" for="history-start"></output></label>
-            <span id="history-end"></span>
+        <div class="history-range">
+          <div class="history-slider">
+            <div class="history-labels">
+              <div><label for="history-start">Startdatum</label><output id="history-value" for="history-start"></output></div>
+              <span id="history-end"></span>
+            </div>
+            <input type="range" id="history-start" step="1">
           </div>
-          <input type="range" id="history-start" step="1">
+          <div class="history-presets" role="group" aria-label="Snabbval för diagrammens tidsintervall">
+            <button type="button" data-years="1" aria-pressed="true">1 år</button>
+            <button type="button" data-years="3" aria-pressed="false">3 år</button>
+            <button type="button" data-years="6" aria-pressed="false">6 år</button>
+          </div>
         </div>
         <div class="legend" id="block-legend"></div>
         <div id="block-chart"></div>
       </section>
 
       <section class="section" id="partier" aria-labelledby="parties-title">
-        <div class="section-top"><div><p class="eyebrow">Partimätningarna</p><h2 id="parties-title">Partiernas utveckling</h2><p id="party-description"></p></div></div>
-        <div class="party-grid" id="party-grid"></div>
-        <div class="panel party-history" id="historical-panel" hidden>
-          <div class="section-top"><div><h3>Historiska partier</h3><p>Partier utanför dagens åtta riksdagspartier som har särredovisats i mätningarna.</p></div></div>
-          <div id="historical-legend" class="legend"></div><div id="historical-chart"></div>
+        <div class="section-top"><div><h2 id="parties-title">Partiernas utveckling</h2><p id="party-description"></p></div></div>
+        <div class="panel party-overview">
+          <div id="party-legend" class="legend"></div>
+          <div class="party-overview-charts">
+            <div><h3>Alla partier</h3><div id="party-chart"></div></div>
+            <div><h3>Närbild 0–10 %</h3><div id="party-zoom"></div></div>
+          </div>
         </div>
+        <div class="party-grid" id="party-grid"></div>
       </section>
 
       <section class="section" id="val" aria-labelledby="election-title">
@@ -98,7 +98,7 @@
         <div class="panel houses">
           <div class="section-top">
             <div><h3>Institutens huseffekter</h3><p id="house-description"></p></div>
-            <label class="control compact"><span class="sr-only">Tidpunkt för huseffekter</span><select id="house-date"><option value="latest">Senaste i vald period</option><option value="election">Inför valt riksdagsval</option></select></label>
+            <label class="control compact"><span class="sr-only">Tidpunkt för huseffekter</span><select id="house-date"><option value="latest">Senaste mätningen</option><option value="election">Inför valt riksdagsval</option></select></label>
           </div>
           <div id="house-table"></div>
         </div>
@@ -108,7 +108,7 @@
         <div class="section-top"><div><p class="eyebrow">Under huven</p><h2 id="method-title">Källor och metod</h2></div></div>
         <div class="panel explain">
           <details open><summary>Hur räknas det rullande snittet?</summary>
-            <p><strong>Tidsvägt institutssnitt</strong> använder högst två mätningar per institut inom 60 dagar. Vikten halveras för varje 21 dagar. Inom institutet vägs mätningarna sedan med sina åldersvikter och institutets bidrag vägs med deras medelvikt. Det ger färska mätningar genomslag och begränsar effekten av täta publiceringar.</p>
+            <p>De <strong>tidsvägda snitten</strong> använder högst två mätningar per institut. I 60-dagarssnittet halveras vikten för varje 21 dagar. Tremånaderssnittet använder tre kalendermånader och en halveringstid på 30 dagar. Inom institutet vägs mätningarna med sina åldersvikter och institutets bidrag vägs med deras medelvikt.</p>
             <p><strong>Senaste per institut</strong> ger varje institut med en mätning inom 60 dagar lika vikt. <strong>Alla mätningar senaste 30 dagarna</strong> ger alla mätningar i fönstret lika vikt. Metodjämförelsen inför de senaste valen visas under Valanalys.</p>
           </details>
           <details><summary>Hur skattas en huseffekt?</summary>
@@ -134,7 +134,7 @@
       <section class="section" id="matningar" aria-labelledby="poll-title">
         <div class="section-top">
           <div><p class="eyebrow">Mätunderlag</p><h2 id="poll-title">De senaste mätningarna</h2><p>Upp till två per institut, med den senaste mätningen först.</p></div>
-          <label class="control compact"><span class="sr-only">Institutens tidsomfång</span><select id="poll-scope"><option value="all">Alla institut</option><option value="cycle">Institut i vald period</option></select></label>
+          <label class="control compact"><span class="sr-only">Institutens tidsomfång</span><select id="poll-scope"><option value="all">Alla institut</option><option value="cycle">Institut i aktuell valperiod</option></select></label>
         </div>
         <div class="panel" id="poll-table"></div>
       </section>
