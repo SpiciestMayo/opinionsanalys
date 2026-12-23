@@ -43,13 +43,6 @@ export const ELECTIONS = [
       : 'https://www.val.se/valresultat-och-statistik/riksdags--region--och-kommunval/valresultat-' + election.year,
 }));
 
-export const METHODS = {
-  weighted: { label: 'Tidsvägt snitt (60 dagar)', window: 60, halfLife: 21, limit: 2 },
-  weightedQuarter: { label: 'Tidsvägt snitt (3 månader)', months: 3, halfLife: 30, limit: 2 },
-  latest: { label: 'Senaste per institut', short: 'En per institut', window: 60, limit: 1 },
-  simple: { label: 'Alla mätningar senaste 30 dagarna', short: '30-dagarssnitt', window: 30, limit: Infinity },
-};
-
 const sum = numbers => numbers.reduce((total, value) => total + value, 0);
 const mean = numbers => numbers.length ? sum(numbers) / numbers.length : null;
 const median = values => {
@@ -165,9 +158,8 @@ function adjusted(values, effect) {
   return { ...values, ...Object.fromEntries(core.map((party, i) => [party, corrected[i] * ratio])) };
 }
 
-export function estimate(polls, at, method, effects = {}) {
-  const { window, months, halfLife, limit } = METHODS[method];
-  const firstDay = months ? monthsBefore(at, months) : at - window;
+export function estimate(polls, at, effects = {}) {
+  const firstDay = at - 60;
   const houses = new Map();
   const included = [];
   for (let i = polls.length - 1; i >= 0; i--) {
@@ -176,8 +168,8 @@ export function estimate(polls, at, method, effects = {}) {
     if (poll.at < firstDay) break;
     if (!houses.has(poll.institute)) houses.set(poll.institute, []);
     const house = houses.get(poll.institute);
-    if (house.length >= limit) continue;
-    const weight = halfLife ? 2 ** (-(at - poll.at) / halfLife) : 1;
+    if (house.length >= 2) continue;
+    const weight = 2 ** (-(at - poll.at) / 21);
     house.push({ weight, values: adjusted(poll.values, effects[poll.institute]) });
     included.push(poll);
   }
@@ -191,9 +183,8 @@ export function estimate(polls, at, method, effects = {}) {
       const available = items.filter(item => Number.isFinite(item.values[party]));
       const houseWeight = sum(available.map(item => item.weight));
       if (!houseWeight) continue;
-      const divisor = halfLife ? available.length : 1;
-      weightTotal += houseWeight / divisor;
-      weightedSum += sum(available.map(item => item.weight * item.values[party])) / divisor;
+      weightTotal += houseWeight / available.length;
+      weightedSum += sum(available.map(item => item.weight * item.values[party])) / available.length;
     }
     votes[party] = weightedSum / weightTotal;
   }
@@ -215,11 +206,11 @@ export function cycleAt(at) {
   return ELECTIONS.find(election => at <= election.at)?.year ?? 2030;
 }
 
-export function electionComparison(polls, election, method, effects = {}) {
+export function electionComparison(polls, election, effects = {}) {
   if (!election.votes) return null;
   const estimateAt = election.at - 1;
   const eligible = polls.filter(poll => poll.cycle === election.year && poll.at <= estimateAt);
-  const point = estimate(eligible, estimateAt, method, effects);
+  const point = estimate(eligible, estimateAt, effects);
   if (!point) return null;
   const mae = mean(CORE.filter(party => Number.isFinite(point.votes[party]))
     .map(party => Math.abs(point.votes[party] - election.votes[party])));

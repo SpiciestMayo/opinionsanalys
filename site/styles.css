@@ -53,7 +53,7 @@ h3 { font-family: var(--serif); font-size: 26px; font-weight: 400; letter-spacin
 .intro-text { color: var(--muted); font-size: 16px; line-height: 1.55; margin-top: 12px; max-width: 640px; }
 .freshness { color: var(--muted); white-space: nowrap; font-size: 12px; line-height: 1.5; text-align: right; padding-bottom: 3px; }
 .freshness strong { display: block; color: var(--ink); font-size: 15px; font-weight: 700; }
-.controls { display: grid; grid-template-columns: 1.25fr 1fr auto; gap: 18px; align-items: end; padding: 15px 19px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.controls { display: grid; grid-template-columns: minmax(0, 320px) auto; gap: 18px; align-items: end; justify-content: space-between; padding: 15px 19px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .control { display: grid; gap: 6px; min-width: 0; border: 0; margin: 0; padding: 0; }
 .control > span, .control > legend { display: block; color: var(--muted); font-size: 12px; font-weight: 700; padding: 0; }
 .control > legend { margin-bottom: 6px; }
@@ -96,8 +96,30 @@ select { border: 1px solid #d5d7db; border-radius: 7px; background: #fbfbf9; col
 .history-presets button:hover { border-color: var(--accent); }
 .history-presets button[aria-pressed="true"] { color: white; background: var(--accent); border-color: var(--accent); }
 .history-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--muted); font-size: 12px; }
+.history-labels > div:last-child { margin-left: auto; text-align: right; }
 .history-labels output { margin-left: 5px; font-weight: 700; color: var(--ink); }
-.history-range input { display: block; width: 100%; margin: 3px 0 0; height: 24px; accent-color: var(--accent); cursor: ew-resize; }
+.history-track { position: relative; height: 28px; margin-top: 2px; cursor: pointer; }
+.history-line {
+  position: absolute; inset: 11px 11px auto; height: 6px; border-radius: 4px;
+  background: linear-gradient(to right, #d6dae2 0 var(--range-start), var(--accent) var(--range-start) var(--range-end), #d6dae2 var(--range-end) 100%);
+}
+.history-track input {
+  position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0;
+  appearance: none; background: transparent; pointer-events: none;
+}
+.history-track input::-webkit-slider-runnable-track { height: 22px; background: transparent; }
+.history-track input::-moz-range-track { height: 22px; background: transparent; }
+.history-track input::-webkit-slider-thumb {
+  appearance: none; pointer-events: auto; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--accent); cursor: ew-resize;
+}
+.history-track input::-moz-range-thumb {
+  pointer-events: auto; width: 16px; height: 16px; border-radius: 50%;
+  background: var(--accent); border: 3px solid #fff; box-shadow: 0 0 0 1px var(--accent); cursor: ew-resize;
+}
+.history-track input:focus-visible { outline: none; z-index: 1; }
+.history-track input:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px #536ebd; }
+.history-track input:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 3px #536ebd; }
 .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 17px; margin: 12px 0 6px; color: var(--muted); font-size: 12px; }
 .legend span { display: inline-flex; align-items: center; gap: 6px; }
 .legend i { width: 13px; height: 3px; background: var(--tone); border-radius: 2px; }
@@ -186,7 +208,6 @@ tbody th { font-weight: 650; }
   .freshness { text-align: left; padding: 0; }
   .freshness strong { display: inline; font-size: inherit; margin-left: 4px; }
   .controls { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 10px; gap: 10px; }
-  .method-control { grid-column: 1 / -1; }
   .summary { padding: 15px 12px 12px; }
   .summary h2 { font-size: 31px; }
   .block-metrics { gap: 15px 11px; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-block: 15px 12px; }

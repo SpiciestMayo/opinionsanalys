@@ -34,7 +34,6 @@
     <p id="load-error" class="notice" role="alert" hidden></p>
     <div id="dashboard" hidden>
       <section class="controls" aria-label="Inställningar för opinionsanalysen">
-        <label class="control method-control"><span>Rullande snitt</span><select id="method"></select></label>
         <fieldset class="control"><legend>Visning</legend>
           <div class="segmented">
             <label><input type="radio" name="unit" value="votes" checked><span>Väljarstöd</span></label>
@@ -59,7 +58,7 @@
         <div class="section-top">
           <div><h2 id="block-trend-title">Blockens utveckling</h2><p id="trend-description"></p></div>
         </div>
-        <div data-history-controls="history-start"></div>
+        <div data-history-controls="history"></div>
         <div class="legend" id="block-legend"></div>
         <div id="block-chart"></div>
       </section>
@@ -67,7 +66,7 @@
       <section class="section" id="partier" aria-labelledby="parties-title">
         <div class="section-top"><div><h2 id="parties-title">Partiernas utveckling</h2><p id="party-description"></p></div></div>
         <div class="panel party-overview">
-          <div data-history-controls="party-history-start"></div>
+          <div data-history-controls="party-history"></div>
           <div id="party-legend" class="legend"></div>
           <div class="party-overview-charts">
             <div><h3>Alla partier</h3><div id="party-chart"></div></div>
@@ -96,8 +95,7 @@
         <div class="section-top"><div><p class="eyebrow">Under huven</p><h2 id="method-title">Källor och metod</h2></div></div>
         <div class="panel explain">
           <details open><summary>Hur räknas det rullande snittet?</summary>
-            <p>De <strong>tidsvägda snitten</strong> använder högst två mätningar per institut. I 60-dagarssnittet halveras vikten för varje 21 dagar. Tremånaderssnittet använder tre kalendermånader och en halveringstid på 30 dagar. Inom institutet vägs mätningarna med sina åldersvikter och institutets bidrag vägs med deras medelvikt.</p>
-            <p><strong>Senaste per institut</strong> ger varje institut med en mätning inom 60 dagar lika vikt. <strong>Alla mätningar senaste 30 dagarna</strong> ger alla mätningar i fönstret lika vikt. Metodjämförelsen inför de senaste valen visas under Valanalys.</p>
+            <p>Det <strong>tidsvägda 60-dagarssnittet</strong> använder högst två mätningar per institut inom 60 dagar. Vikten halveras för varje 21 dagar. Inom institutet vägs mätningarna med sina åldersvikter och institutets bidrag vägs med deras medelvikt.</p>
           </details>
           <details><summary>Hur skattas en huseffekt?</summary>
             <p>För varje mätning jämförs varje parti med medianen bland minst tre andra institut inom ±14 dagar. Varje jämförelseinstitut bidrar med sin närmaste mätning i samma valperiod. För varje institut och parti tas medelavvikelsen under de senaste 365 dagarna och multipliceras med <code>n / (n + 8)</code>, där <code>n</code> är antalet jämförelser. Historiska beräkningar använder bara jämförelser vars hela 14-dagarsfönster hade passerat.</p>
@@ -132,10 +130,14 @@
     <div class="history-range">
       <div class="history-slider">
         <div class="history-labels">
-          <div><label>Startdatum</label><output></output></div>
-          <span class="history-end"></span>
+          <div><label data-date-start>Startdatum</label><output data-date-start></output></div>
+          <div><label data-date-end>Slutdatum</label><output data-date-end></output></div>
         </div>
-        <input type="range" step="1">
+        <div class="history-track">
+          <div class="history-line" aria-hidden="true"></div>
+          <input type="range" data-date-start step="1">
+          <input type="range" data-date-end step="1">
+        </div>
       </div>
       <div class="history-presets" role="group" aria-label="Snabbval för diagrammens tidsintervall">
         <button type="button" data-years="1" aria-pressed="true">1 år</button>

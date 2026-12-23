@@ -1,5 +1,5 @@
 import {
-  BLOCKS, CORE, DAY, ELECTIONS, METHODS, PARTIES, cycleAt, displayValues,
+  BLOCKS, CORE, DAY, ELECTIONS, PARTIES, cycleAt, displayValues,
   effectsAt, electionComparison, estimate, houseResiduals, latestByHouse, monthsBefore, prepare, share,
 } from './model.mjs';
 import { clearCharts, drawChart } from './chart.mjs';
@@ -18,7 +18,7 @@ const dateText = at => dates.format(at * DAY);
 const signedText = value => Number.isFinite(value) ? signed.format(value) : '–';
 const colorClass = value => value > .049 ? 'positive' : value < -.049 ? 'negative' : '';
 const match = (start, end) => item => item.at >= start && item.at <= end;
-const state = { method: 'weighted', unit: 'votes', adjust: false, years: 1, historyStart: null, election: 2026 };
+const state = { unit: 'votes', adjust: false, years: 1, historyStart: null, historyEnd: null, election: 2026 };
 const houseCache = new Map();
 const modelCache = new Map();
 let data, polls, exits, residuals;
@@ -29,10 +29,10 @@ function getEffects(at) {
 }
 
 function model(at, cycle) {
-  const key = [at, cycle, state.method, state.adjust].join('/');
+  const key = [at, cycle, state.adjust].join('/');
   if (!modelCache.has(key)) {
     modelCache.set(key, estimate(polls.filter(poll => poll.cycle === cycle), at,
-      state.method, state.adjust ? getEffects(at) : {}));
+      state.adjust ? getEffects(at) : {}));
   }
   return modelCache.get(key);
 }
@@ -77,29 +77,29 @@ function renderSummary(latest) {
     : 'Valperioden har ännu inga mätningar i källan.';
 }
 
-function historyRange(start, end) {
-  const last = Math.max(start, end - 1);
-  const requested = state.years ? monthsBefore(end, state.years * 12) : state.historyStart;
-  const picked = Math.max(start, Math.min(last, requested));
-  const label = dateText(picked);
+function historyRange(first, latest) {
+  const end = state.historyEnd ?? latest;
+  const start = state.years ? Math.max(first, monthsBefore(end, state.years * 12)) : state.historyStart;
+  const trackLength = latest - first;
   for (const range of document.querySelectorAll('.history-range')) {
-    const control = range.querySelector('input');
-    control.min = start;
-    control.max = last;
-    control.value = picked;
-    control.setAttribute('aria-valuetext', label);
-    range.querySelector('output').value = label;
-    range.querySelector('.history-end').textContent = 'Till ' + dateText(end);
+    for (const [boundary, at] of [['start', start], ['end', end]]) {
+      const control = range.querySelector('input[data-date-' + boundary + ']');
+      control.min = first;
+      control.max = latest;
+      control.value = at;
+      control.setAttribute('aria-valuetext', dateText(at));
+      range.querySelector('output[data-date-' + boundary + ']').value = dateText(at);
+      range.style.setProperty('--range-' + boundary, (at - first) / trackLength * 100 + '%');
+    }
     for (const button of range.querySelectorAll('.history-presets button')) {
       button.setAttribute('aria-pressed', Number(button.dataset.years) === state.years);
     }
   }
-  return picked;
+  return { start, end };
 }
 
 function seriesFor() {
-  const end = polls.at(-1).at;
-  const start = historyRange(polls[0].at - 1, end);
+  const { start, end } = historyRange(polls[0].at - 1, polls.at(-1).at);
   const sampleStep = end - start > 240 ? 7 : 1;
   const timeline = new Set([start, end]);
   polls.filter(match(start, end)).forEach(poll => timeline.add(poll.at));
@@ -128,7 +128,7 @@ function renderCharts(latest, cycle) {
   clearCharts();
   const series = seriesFor();
   const modeText = state.unit === 'votes' ? 'Andel av rösterna' : 'Andel av riksdagens 349 mandat';
-  $('trend-description').textContent = modeText + ' över tid med ' + METHODS[state.method].label.toLowerCase() + '.';
+  $('trend-description').textContent = modeText + ' över tid med ett tidsvägt 60-dagarssnitt.';
   $('party-description').textContent = modeText + '. Partikorten har egna y-skalor och visar förändringen över cirka 30 dagar.'
     + (state.unit === 'votes' ? ' Det streckade riktmärket visar 4-procentsspärren där den ryms i diagrammet.' : '');
   legend($('block-legend'), BLOCKS, series.markers.length > 0);
@@ -173,30 +173,15 @@ function renderCharts(latest, cycle) {
   CORE.forEach(party => chartParties($('chart-' + party), [party], { compact: true }));
 }
 
-function comparisonTable() {
-  const years = ELECTIONS.filter(item => item.year >= 2018 && item.votes);
-  return `<details class="compare"><summary>Jämför snittmetoder över tre val</summary><div class="table-wrap">
-    <table aria-label="Snittmetodernas medelabsolutfel"><thead><tr><th scope="col">Metod</th>
-      ${years.map(item => `<th scope="col">${item.year}</th>`).join('')}<th scope="col">Snitt</th></tr></thead><tbody>
-      ${Object.entries(METHODS).map(([method, info]) => {
-        const scores = years.map(item => electionComparison(polls, item, method,
-          state.adjust ? getEffects(item.at - 1) : {})?.mae);
-        const measured = scores.filter(Number.isFinite);
-        const avg = measured.length ? measured.reduce((total, score) => total + score, 0) / measured.length : null;
-        return `<tr><th scope="row">${info.label}</th>${[...scores, avg].map(score => `<td>${Number.isFinite(score) ? two.format(score) + ' pe' : '–'}</td>`).join('')}</tr>`;
-      }).join('')}
-    </tbody></table></div><p class="table-note">Medelabsolutfel över de åtta riksdagspartierna på dagen före respektive val. Lägre är närmare valresultatet.</p></details>`;
-}
-
 function renderElection() {
   const election = ELECTIONS.find(item => item.year === state.election);
   const source = `<a href="${safeUrl(election.source)}">Valmyndigheten ↗</a>`;
   if (!election.votes) {
     $('election-results').innerHTML = `<div class="analysis-head"><div><h3>Riksdagsvalet ${election.year}</h3>
-      <p>Valdag ${dateText(election.at)}. Inget slutligt valresultat ännu.</p></div></div>${source}${comparisonTable()}`;
+      <p>Valdag ${dateText(election.at)}. Inget slutligt valresultat ännu.</p></div></div>${source}`;
     return;
   }
-  const result = electionComparison(polls, election, state.method, state.adjust ? getEffects(election.at - 1) : {});
+  const result = electionComparison(polls, election, state.adjust ? getEffects(election.at - 1) : {});
   const exit = exits.find(item => item.cycle === election.year);
   const rows = [
     ...BLOCKS,
@@ -224,7 +209,7 @@ function renderElection() {
     <tbody>${rows}</tbody></table></div>
     <p class="table-note">${result ? 'Sammanvägning den ' + dateText(result.point.at) + ' · ' + result.point.included.length + ' mätningar från ' + result.point.institutes.length + ' institut.' : 'Mätunderlag saknas före den här valdagen.'}
     ${exit ? ` Vallokalundersökning från <a href="${safeUrl(exit.source)}">SVT VALU</a>.` : ''}</p>
-    ${electionHouseErrors(election)}${comparisonTable()}`;
+    ${electionHouseErrors(election)}`;
 }
 
 function electionHouseErrors(election) {
@@ -283,8 +268,7 @@ function renderPolls(cycle, latest) {
     <tbody>${rows.map(poll => `<tr class="${included.has(poll) ? 'poll-used' : ''}"><th scope="row" title="${basis[poll.dateBasis]} · ${esc(poll.period)}">${poll.dateBasis === 'approximate' ? '≈ ' : ''}${dateText(poll.at)}</th>
     <td class="align-left">${esc(poll.institute)}</td>${columns.map(party => `<td>${poll.rounded?.[party] ? esc(poll.rounded[party]) : percent(poll.values[party])}</td>`).join('')}
     <td><a href="${safeUrl(poll.source)}" aria-label="Källa för ${esc(poll.institute)}, ${dateText(poll.at)}">Källa ↗</a></td></tr>`).join('')}</tbody></table></div>
-    <p class="table-note">Blå kant markerar mätningar i den aktuella sammanvägningen. ≈ markerar ungefärligt datum.
-    ${state.method === 'simple' ? 'Tätare mätningar kan ingå i snittet även när bara de två senaste visas här.' : ''}</p>
+    <p class="table-note">Blå kant markerar mätningar i den aktuella sammanvägningen. ≈ markerar ungefärligt datum.</p>
     ${noPolls.length ? `<p class="table-note">Listade institut utan mätvärden i urvalet · ${esc(noPolls.join(', '))}.</p>` : ''}
     ${periodMissing.length ? `<p class="table-note">Listade institut utan mätvärden i valperioden · ${esc(periodMissing.join(', '))}.</p>` : ''}`;
 }
@@ -306,8 +290,6 @@ async function main() {
   ({ polls, exits } = prepare(data));
   if (!polls.length) throw new Error('Inga institutserier kunde läsas in');
   residuals = houseResiduals(polls);
-  $('method').innerHTML = Object.entries(METHODS).map(([key, info]) =>
-    `<option value="${key}" title="${info.label}">${info.short || info.label}</option>`).join('');
   $('election').innerHTML = ELECTIONS.slice().reverse().map(item =>
     `<option value="${item.year}">Valet ${item.year}</option>`).join('');
   $('source-links').innerHTML = Object.entries(data.sources).map(([year, url]) =>
@@ -325,18 +307,34 @@ async function main() {
   }
   for (const place of document.querySelectorAll('[data-history-controls]')) {
     const range = $('history-controls').content.cloneNode(true);
-    const control = range.querySelector('input');
-    control.id = place.dataset.historyControls;
-    range.querySelector('label').htmlFor = control.id;
-    range.querySelector('output').setAttribute('for', control.id);
-    control.addEventListener('input', event => {
-      state.historyStart = event.target.valueAsNumber;
+    const [start, end] = range.querySelectorAll('input');
+    function selectDate(control, at) {
+      state.historyStart = control === start ? Math.min(at, end.valueAsNumber - 1) : start.valueAsNumber;
+      state.historyEnd = control === end ? Math.max(at, start.valueAsNumber + 1) : end.valueAsNumber;
       state.years = null;
+      control.value = control === start ? state.historyStart : state.historyEnd;
       scheduleCharts();
+    }
+    for (const [boundary, control] of [['start', start], ['end', end]]) {
+      control.id = place.dataset.historyControls + '-' + boundary;
+      range.querySelector('label[data-date-' + boundary + ']').htmlFor = control.id;
+      range.querySelector('output[data-date-' + boundary + ']').setAttribute('for', control.id);
+      control.addEventListener('input', () => selectDate(control, control.valueAsNumber));
+    }
+    const track = range.querySelector('.history-track');
+    track.addEventListener('pointerdown', event => {
+      if (event.target === start || event.target === end || event.button !== 0) return;
+      const line = track.querySelector('.history-line').getBoundingClientRect();
+      const fraction = Math.max(0, Math.min(1, (event.clientX - line.left) / line.width));
+      const at = Math.round(Number(start.min) + fraction * (Number(start.max) - Number(start.min)));
+      const control = Math.abs(at - start.valueAsNumber) <= Math.abs(at - end.valueAsNumber) ? start : end;
+      control.focus({ preventScroll: true });
+      selectDate(control, at);
     });
     for (const button of range.querySelectorAll('.history-presets button')) {
       button.addEventListener('click', () => {
         state.years = Number(button.dataset.years);
+        state.historyEnd = null;
         scheduleCharts();
       });
     }
@@ -344,7 +342,6 @@ async function main() {
   }
   $('dashboard').hidden = false;
   render();
-  $('method').addEventListener('change', event => { state.method = event.target.value; render(); });
   $('correction').addEventListener('change', event => { state.adjust = event.target.checked; render(); });
   $('election').addEventListener('change', event => { state.election = Number(event.target.value); render(); });
   document.querySelectorAll('input[name=unit]').forEach(input =>
