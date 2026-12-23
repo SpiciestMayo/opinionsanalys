@@ -71,9 +71,9 @@ export function allocate(votes) {
 const LEFT_PARTIES = ['S', 'V', 'MP'];
 export const BLOCKS = [
   { key: 'left', name: 'Vänsterblocket', parties: LEFT_PARTIES, color: '#b63b59', tone: '#f393aa' },
-  { key: 'redGreen', name: 'Rödgröna', parties: [...LEFT_PARTIES, 'C'], color: '#187358', tone: '#8dd9bc', dash: [5, 4] },
+  { key: 'redGreen', name: 'Rödgröna', parties: [...LEFT_PARTIES, 'C'], color: '#187358', stripe: '#bb3655', tone: '#8dd9bc' },
   { key: 'alliance', name: 'Alliansen', parties: ['M', 'C', 'L', 'KD'], color: '#3667b3', tone: '#9cbbff' },
-  { key: 'tido', name: 'Tidö', parties: ['M', 'KD', 'L', 'SD'], color: '#825296', tone: '#dcb4f5' },
+  { key: 'tido', name: 'Tidö', parties: ['M', 'KD', 'L', 'SD'], color: '#2757a3', stripe: '#c6910e', tone: '#f0ce75' },
 ];
 
 export function share(values, parties) {

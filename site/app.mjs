@@ -18,7 +18,7 @@ const dateText = at => dates.format(at * DAY);
 const signedText = value => Number.isFinite(value) ? signed.format(value) : '–';
 const colorClass = value => value > .049 ? 'positive' : value < -.049 ? 'negative' : '';
 const match = (start, end) => item => item.at >= start && item.at <= end;
-const state = { cycle: 2030, method: 'weighted', unit: 'votes', adjust: false, range: 'all', election: 2026 };
+const state = { cycle: 2030, method: 'weighted', unit: 'votes', adjust: false, range: 'all', historyStart: null, election: 2026 };
 const houseCache = new Map();
 const modelCache = new Map();
 let data, polls, exits, residuals;
@@ -53,7 +53,7 @@ function countSeats(seats, parties) {
 
 function legend(container, series, election = false) {
   container.innerHTML = series.map(item =>
-    `<span><i class="${item.dash ? 'dashed' : ''}" style="--tone:${item.color}"></i>${esc(item.name)}</span>`).join('')
+    `<span><i class="${item.stripe ? 'striped' : ''}" style="--tone:${item.color}${item.stripe ? ';--stripe:' + item.stripe : ''}"></i>${esc(item.name)}</span>`).join('')
     + (election ? '<span><i class="diamond" style="--tone:#57627a"></i>Valresultat</span>' : '');
 }
 
@@ -77,15 +77,35 @@ function renderSummary(latest) {
     : 'Valperioden har ännu inga mätningar i källan.';
 }
 
+function historyRange(start, end) {
+  const active = state.cycle === 'all' && state.range === 'all';
+  $('history-range').hidden = !active;
+  if (!active) return start;
+  const control = $('history-start');
+  control.min = start;
+  control.max = Math.max(start, end - 1);
+  control.value = state.historyStart ?? start;
+  const picked = control.valueAsNumber;
+  const label = dateText(picked);
+  $('history-value').value = label;
+  $('history-end').textContent = 'Till ' + dateText(end);
+  control.setAttribute('aria-valuetext', label);
+  return picked;
+}
+
 function seriesFor(selected) {
   const election = ELECTIONS.find(item => item.year === state.cycle);
   const first = selected[0]?.at;
   const last = selected.at(-1)?.at;
-  if (!Number.isFinite(first)) return null;
+  if (!Number.isFinite(first)) {
+    $('history-range').hidden = true;
+    return null;
+  }
   const end = Math.max(last, election?.votes ? election.at : last);
   const start = state.range === 'all'
-    ? first - 1
+    ? historyRange(first - 1, end)
     : Math.max(first - 1, end - Number(state.range));
+  if (state.range !== 'all') $('history-range').hidden = true;
   const sampleStep = end - start > 240 ? 7 : 1;
   const timeline = new Set([start, end]);
   selected.filter(match(start, end)).forEach(poll => timeline.add(poll.at));
@@ -131,10 +151,12 @@ function renderCharts(selected, latest, cycle) {
     markers: series.markers.map(item => ({ ...item, values: blockValues(item) })),
     series: BLOCKS, threshold: state.unit === 'seats' ? 50 : undefined, label: 'Blockens utveckling',
   });
-  const note = document.createElement('p');
-  note.className = 'chart-note';
-  note.textContent = dateText(series.start) + ' – ' + dateText(series.end);
-  $('block-chart').append(note);
+  if ($('history-range').hidden) {
+    const note = document.createElement('p');
+    note.className = 'chart-note';
+    note.textContent = dateText(series.start) + ' – ' + dateText(series.end);
+    $('block-chart').append(note);
+  }
   const current = latest ? displayValues(latest, state.unit) : {};
   const previous = latest && model(latest.at - 30, cycle);
   const previousValues = previous ? displayValues(previous, state.unit) : {};
@@ -318,6 +340,10 @@ async function main() {
   $('cycle').addEventListener('change', event => {
     state.cycle = event.target.value === 'all' ? 'all' : Number(event.target.value);
     $('range').options[0].textContent = state.cycle === 'all' ? 'Hela historiken' : 'Hela valperioden';
+    if (state.cycle === 'all') {
+      state.range = 'all';
+      $('range').value = 'all';
+    }
     if (state.cycle !== 'all' && state.cycle !== 2030) {
       state.election = state.cycle;
       $('election').value = state.election;
@@ -326,6 +352,17 @@ async function main() {
   });
   $('method').addEventListener('change', event => { state.method = event.target.value; render(); });
   $('range').addEventListener('change', event => { state.range = event.target.value; render(); });
+  let historyFrame = 0;
+  $('history-start').addEventListener('input', event => {
+    state.historyStart = event.target.valueAsNumber;
+    if (historyFrame) return;
+    historyFrame = requestAnimationFrame(() => {
+      historyFrame = 0;
+      if (state.cycle !== 'all' || state.range !== 'all') return;
+      const last = polls.at(-1);
+      renderCharts(polls, model(last.at, last.cycle), last.cycle);
+    });
+  });
   $('correction').addEventListener('change', event => { state.adjust = event.target.checked; render(); });
   $('election').addEventListener('change', event => { state.election = Number(event.target.value); render(); });
   document.querySelectorAll('input[name=unit]').forEach(input =>

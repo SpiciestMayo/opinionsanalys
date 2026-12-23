@@ -69,6 +69,13 @@
             <option value="all">Hela valperioden</option><option value="30">Senaste 30 dagarna</option><option value="90">Senaste 90 dagarna</option><option value="365">Senaste året</option>
           </select></label>
         </div>
+        <div class="history-range" id="history-range" hidden>
+          <div class="history-labels">
+            <label for="history-start">Startdatum <output id="history-value" for="history-start"></output></label>
+            <span id="history-end"></span>
+          </div>
+          <input type="range" id="history-start" step="1">
+        </div>
         <div class="legend" id="block-legend"></div>
         <div id="block-chart"></div>
       </section>

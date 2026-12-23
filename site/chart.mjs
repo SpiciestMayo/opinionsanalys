@@ -146,7 +146,6 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
     for (const item of series) {
       context.strokeStyle = item.color;
       context.lineWidth = compact ? 1.65 : 2.25;
-      context.setLineDash(item.dash ?? []);
       context.lineJoin = 'round';
       context.lineCap = 'round';
       context.beginPath();
@@ -163,19 +162,25 @@ export function drawChart(target, { points, series, start, end, lines = [], mark
         linked = true;
       }
       context.stroke();
-      context.setLineDash([]);
+      if (item.stripe) {
+        context.strokeStyle = item.stripe;
+        context.lineCap = 'butt';
+        context.setLineDash([6, 6]);
+        context.stroke();
+        context.setLineDash([]);
+      }
       context.lineWidth = 1;
       context.fillStyle = item.color;
       if (latest) {
         context.beginPath();
-        const radius = compact ? 2.4 : item.dash ? 2 : 3.8;
+        const radius = compact ? 2.4 : 3.8;
         context.arc(x(latest.at), y(latest.values[item.key]), radius, 0, 2 * Math.PI);
         context.fill();
       }
       for (const point of events) {
         const value = point.values[item.key];
         if (!Number.isFinite(value)) continue;
-        const cx = x(point.at), cy = y(value), radius = compact ? 2.6 : item.dash ? 2.6 : 4.8;
+        const cx = x(point.at), cy = y(value), radius = compact ? 2.6 : 4.8;
         context.beginPath();
         context.moveTo(cx, cy - radius);
         context.lineTo(cx + radius, cy);
