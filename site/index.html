@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Svensk väljaropinion, riksdagens mandat och historiska valresultat.">
+  <meta name="theme-color" content="#f5f4ef">
+  <title>Opinionsläget · Svensk väljaropinion</title>
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./app.mjs"></script>
+</head>
+<body>
+  <a class="skip" href="#innehall">Till innehållet</a>
+  <header class="site-header">
+    <div class="shell header-inner">
+      <a class="brand" href="./"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span>Opinionsläget</a>
+      <nav aria-label="Huvudmeny">
+        <a href="#oversikt">Översikt</a><a href="#partier">Partier</a><a href="#val">Valanalys</a><a href="#matningar">Mätningar</a>
+      </nav>
+      <a class="method-link" href="#metod">Källor &amp; metod <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+  <main class="shell" id="innehall">
+    <section class="intro" id="oversikt" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow"><span class="status-dot"></span> Riksdagsopinionen</p>
+        <h1 id="page-title">Svensk väljaropinion</h1>
+        <p class="intro-text">Följ partiernas stöd, jämför blocken och se hur mätningarna skulle fördela riksdagens mandat.</p>
+      </div>
+      <div class="freshness" id="freshness" aria-live="polite">Läser in mätningar …</div>
+    </section>
+    <noscript><p class="notice">Aktivera JavaScript för att visa opinionsanalysen.</p></noscript>
+    <p id="load-error" class="notice" role="alert" hidden></p>
+    <div id="dashboard" hidden>
+      <section class="controls" aria-label="Inställningar för opinionsanalysen">
+        <label class="control"><span>Valperiod</span><select id="cycle">
+          <option value="2030">Inför valet 2030</option>
+          <option value="2026">Inför valet 2026</option>
+          <option value="2022">Inför valet 2022</option>
+          <option value="2018">Inför valet 2018</option>
+          <option value="all">Hela historiken</option>
+        </select></label>
+        <label class="control method-control"><span>Rullande snitt</span><select id="method"></select></label>
+        <fieldset class="control"><legend>Visning</legend>
+          <div class="segmented">
+            <label><input type="radio" name="unit" value="votes" checked><span>Väljarstöd</span></label>
+            <label><input type="radio" name="unit" value="seats"><span>Mandatandel</span></label>
+          </div>
+        </fieldset>
+        <div class="control correction-control"><span>Modell</span>
+          <label class="switch-label"><input id="correction" type="checkbox"><span class="switch" aria-hidden="true"></span> Justera huseffekt</label>
+        </div>
+      </section>
+
+      <section class="summary" aria-labelledby="summary-title">
+        <div class="summary-top"><div><p class="eyebrow">Sammanvägd opinion</p><h2 id="summary-title">Blockläget</h2></div><div id="summary-date"></div></div>
+        <div id="summary-content" aria-live="polite"></div>
+        <div class="summary-footer">
+          <p id="summary-method"></p>
+          <details class="block-settings">
+            <summary>Ändra blockindelning</summary>
+            <div class="settings-popover">
+              <label for="group-c">Centerpartiet</label><select id="group-c"><option value="">Historisk standard</option><option value="left">Rödgröna sidan</option><option value="right">Högersidan / Alliansen</option><option value="outside">Utanför blocken</option></select>
+              <label for="group-l">Liberalerna</label><select id="group-l"><option value="">Historisk standard</option><option value="left">Rödgröna sidan</option><option value="right">Högersidan / Alliansen</option><option value="outside">Utanför blocken</option></select>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="panel trend" aria-labelledby="block-trend-title">
+        <div class="section-top">
+          <div><h2 id="block-trend-title">Blockens utveckling</h2><p id="trend-description"></p></div>
+          <label class="control compact"><span class="sr-only">Tidsintervall</span><select id="range">
+            <option value="all">Hela valperioden</option><option value="30">Senaste 30 dagarna</option><option value="90">Senaste 90 dagarna</option><option value="365">Senaste året</option>
+          </select></label>
+        </div>
+        <div class="legend" id="block-legend"></div>
+        <div id="block-chart"></div>
+      </section>
+
+      <section class="section" id="partier" aria-labelledby="parties-title">
+        <div class="section-top"><div><p class="eyebrow">Partimätningarna</p><h2 id="parties-title">Partiernas utveckling</h2><p id="party-description"></p></div></div>
+        <div class="party-grid" id="party-grid"></div>
+        <div class="panel party-history" id="historical-panel" hidden>
+          <div class="section-top"><div><h3>Historiska partier</h3><p>Partier utanför dagens åtta riksdagspartier som har särredovisats i mätningarna.</p></div></div>
+          <div id="historical-legend" class="legend"></div><div id="historical-chart"></div>
+        </div>
+      </section>
+
+      <section class="section" id="val" aria-labelledby="election-title">
+        <div class="section-top">
+          <div><p class="eyebrow">Valdag och valresultat</p><h2 id="election-title">Så nära kom mätningarna</h2><p>Jämför sista sammanvägningen före valet med det slutliga valresultatet.</p></div>
+          <label class="control compact"><span class="sr-only">Välj valresultat</span><select id="election"></select></label>
+        </div>
+        <div id="election-results" class="panel analysis"></div>
+        <div class="panel houses">
+          <div class="section-top">
+            <div><h3>Institutens huseffekter</h3><p id="house-description"></p></div>
+            <label class="control compact"><span class="sr-only">Tidpunkt för huseffekter</span><select id="house-date"><option value="latest">Senaste i vald period</option><option value="election">Inför valt riksdagsval</option></select></label>
+          </div>
+          <div id="house-table"></div>
+        </div>
+      </section>
+
+      <section class="section" id="metod" aria-labelledby="method-title">
+        <div class="section-top"><div><p class="eyebrow">Under huven</p><h2 id="method-title">Källor och metod</h2></div></div>
+        <div class="panel explain">
+          <details open><summary>Hur räknas det rullande snittet?</summary>
+            <p><strong>Tidsvägt institutssnitt</strong> använder högst två mätningar per institut inom 60 dagar. Vikten halveras för varje 21 dagar. Inom institutet vägs mätningarna sedan med sina åldersvikter och institutets bidrag vägs med deras medelvikt. Det ger färska mätningar genomslag och begränsar effekten av täta publiceringar.</p>
+            <p><strong>Senaste per institut</strong> ger varje institut med en mätning inom 60 dagar lika vikt. <strong>Alla mätningar senaste 30 dagarna</strong> ger alla mätningar i fönstret lika vikt. Metodjämförelsen inför de senaste valen visas under Valanalys.</p>
+          </details>
+          <details><summary>Hur skattas en huseffekt?</summary>
+            <p>För varje mätning jämförs varje parti med medianen bland minst tre andra institut inom ±14 dagar. Varje jämförelseinstitut bidrar med sin närmaste mätning i samma valperiod. För varje institut och parti tas medelavvikelsen under de senaste 365 dagarna och multipliceras med <code>n / (n + 8)</code>, där <code>n</code> är antalet jämförelser. Historiska beräkningar använder bara jämförelser vars hela 14-dagarsfönster hade passerat.</p>
+            <p>Vid justering dras effekten av från mätningen och de åtta partiernas andelar skalas till sin ursprungliga summa. Effekten beskriver skillnader mellan institut. Felet mot ett valresultat påverkas också av gemensamma mätfel och väljarförändringar fram till valdagen.</p>
+          </details>
+          <details><summary>Hur fördelas mandaten och blocken?</summary>
+            <p>349 platser fördelas nationellt mellan namngivna partier med minst 4 procent. Den jämkade uddatalsmetoden använder först delaren 1,2 och sedan 3, 5, 7 och vidare. Modellen saknar valkretsdata för 12-procentsregeln och fasta valkretsmandat. Valresultaten visar Valmyndighetens faktiska mandat.</p>
+            <p>Till och med 2018 visas M, C, L och KD som Alliansen och SD utanför blocken. I senare valperioder jämförs V, S, MP och C med M, KD, L och SD. Blocken är grupper i analysen. C och L går att flytta, och en markering visar när den historiska indelningen ändras.</p>
+            <p><a href="https://www.val.se/det-svenska-valsystemet/rostrakning-och-mandatfordelning/sa-fordelas-mandaten">Valmyndighetens mandatregler ↗</a></p>
+          </details>
+          <details><summary>Vilka uppgifter hämtas från Wikipedia?</summary>
+            <p>Vi använder rikstäckande institutserier. Wikipedia listar även andra sammanvägningar och SVT:s vallokalundersökning. VALU visas vid respektive val och hålls utanför det rullande snittet.</p>
+            <p>Sifo och Verian visas som en serie. Demoskop/Inizio visas under sitt gemensamma namn för den serie som har den rubriken i källan.</p>
+            <p>Datum hämtas i första hand från en närliggande källhänvisning, annars används periodens slut. Om bara månaden anges uppskattas datumet inom månaden. Markeringar som 6− och 6+ räknas som 5,75 respektive 6,25. Ett heltal märkt med asterisk används som det står. Värden som saknas hoppas över och historiska småpartier visas där de har egna mätvärden.</p>
+            <div id="source-links" class="source-links"></div>
+            <p>Underlaget har sammanställts och bearbetats från Wikipedia. <a href="https://creativecommons.org/licenses/by-sa/4.0/deed.sv">CC BY-SA 4.0 ↗</a></p>
+          </details>
+        </div>
+      </section>
+
+      <section class="section" id="matningar" aria-labelledby="poll-title">
+        <div class="section-top">
+          <div><p class="eyebrow">Mätunderlag</p><h2 id="poll-title">De senaste mätningarna</h2><p>Upp till två per institut, med den senaste mätningen först.</p></div>
+          <label class="control compact"><span class="sr-only">Institutens tidsomfång</span><select id="poll-scope"><option value="all">Alla institut</option><option value="cycle">Institut i vald period</option></select></label>
+        </div>
+        <div class="panel" id="poll-table"></div>
+      </section>
+    </div>
+  </main>
+  <footer class="site-footer"><div class="shell"><span>Opinionsläget</span><a href="https://github.com/SpiciestMayo/opinionsanalys">Källkod på GitHub ↗</a></div></footer>
+</body>
+</html>
